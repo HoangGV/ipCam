@@ -1,0 +1,179 @@
+name: Build & Publish ipCam APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Nhập phiên bản Release (ví dụ: v1.0.0 hoặc v1.1.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+      release_notes:
+        description: 'Ghi chú phiên bản (tùy chọn)'
+        required: false
+        default: 'Bản phát hành ipCam Android APK (siêu nhẹ, Camera2 + H.264/AAC + fMP4/MSE).'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build Release APK (ipCam)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Chấp nhận giấy phép Android SDK sẵn có trên runner
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "${SDKMANAGER}" ]]; then
+            SDKMANAGER=$(find "${SDK_ROOT}/cmdline-tools" -name "sdkmanager" 2>/dev/null | head -n 1 || true)
+          fi
+          if [[ -x "${SDKMANAGER}" ]]; then
+            yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+          else
+            echo "Warning: sdkmanager not found under ${SDK_ROOT}, relying on pre-accepted licenses."
+          fi
+
+      - name: Cài đặt Gradle 9.3.1 (không cần gradlew/gradle-wrapper.jar)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Xác định phiên bản (tag, versionName, versionCode)
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          CLEAN_VERSION=$(echo "${INPUT_VERSION}" | tr -d '[:space:]')
+          VER_NAME="${CLEAN_VERSION#v}"
+          TAG_NAME="v${VER_NAME}"
+
+          # versionCode = major*10000 + minor*100 + patch
+          if [[ "${VER_NAME}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            VER_CODE=$((10#${BASH_REMATCH[1]} * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]}))
+          else
+            VER_CODE="${GITHUB_RUN_NUMBER}"
+          fi
+          if [[ "${VER_CODE}" -lt 1 ]]; then
+            VER_CODE=1
+          fi
+
+          echo "RELEASE_TAG=${TAG_NAME}" >> "${GITHUB_ENV}"
+          echo "VER_NAME=${VER_NAME}" >> "${GITHUB_ENV}"
+          echo "VER_CODE=${VER_CODE}" >> "${GITHUB_ENV}"
+          echo "Resolved version: name=${VER_NAME}, code=${VER_CODE}, tag=${TAG_NAME}"
+
+      - name: Chuẩn bị file ký ứng dụng (Keystore)
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${RUNNER_TEMP}/my-upload-key.jks"
+          if [[ -n "${KEYSTORE_BASE64}" && -n "${SECRET_STORE_PASSWORD}" && -n "${SECRET_KEY_PASSWORD}" ]]; then
+            echo "Dùng keystore cá nhân từ GitHub Secrets."
+            echo "${KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_FILE}"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "${GITHUB_ENV}"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "${GITHUB_ENV}"
+          else
+            echo "Chưa cấu hình Secrets -> tự tạo keystore ký bản Release để cài đặt ngay."
+            TEMP_PASS="ipcam-ci-keystore"
+            keytool -genkeypair -noprompt \
+              -keystore "${KEYSTORE_FILE}" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias upload \
+              -storepass "${TEMP_PASS}" \
+              -keypass "${TEMP_PASS}" \
+              -dname "CN=ipCam, OU=Personal, O=ipCam, L=VN, ST=VN, C=VN"
+            echo "STORE_PASSWORD=${TEMP_PASS}" >> "${GITHUB_ENV}"
+            echo "KEY_PASSWORD=${TEMP_PASS}" >> "${GITHUB_ENV}"
+          fi
+          echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "${GITHUB_ENV}"
+
+      - name: Build file Release APK
+        run: |
+          gradle :app:assembleRelease \
+            -PversionName="${VER_NAME}" \
+            -PversionCode="${VER_CODE}" \
+            --no-daemon
+
+      - name: Đóng gói và xác minh file APK
+        shell: bash
+        run: |
+          APK_SOURCE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [[ -z "${APK_SOURCE}" ]]; then
+            echo "Không tìm thấy file APK sau khi build!"
+            exit 1
+          fi
+
+          APK_NAME="ipCam-${RELEASE_TAG}.apk"
+          mkdir -p release-assets
+          cp "${APK_SOURCE}" "release-assets/${APK_NAME}"
+
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1 || true)
+          if [[ -n "${APKSIGNER}" ]]; then
+            "${APKSIGNER}" verify --verbose "release-assets/${APK_NAME}"
+          fi
+
+          (cd release-assets && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          SIZE_BYTES=$(stat -c%s "release-assets/${APK_NAME}")
+          SIZE_MB=$(awk "BEGIN {printf \"%.2f\", ${SIZE_BYTES}/1048576}")
+          SHA256=$(awk '{print $1}' "release-assets/${APK_NAME}.sha256")
+
+          echo "APK_NAME=${APK_NAME}" >> "${GITHUB_ENV}"
+          echo "SIZE_MB=${SIZE_MB}" >> "${GITHUB_ENV}"
+          echo "SHA256=${SHA256}" >> "${GITHUB_ENV}"
+          ls -lh release-assets/
+
+      - name: Tải APK lên Artifact (tải trực tiếp từ tab Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipCam-${{ env.RELEASE_TAG }}
+          path: release-assets/*
+          retention-days: 30
+
+      - name: Tạo GitHub Release và đính kèm APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          NOTES_FILE="${RUNNER_TEMP}/release_notes.md"
+          {
+            echo "${RELEASE_NOTES}"
+            echo
+            echo "### Thông tin tệp cài đặt"
+            echo "- **Tên tệp:** \`${APK_NAME}\`"
+            echo "- **Dung lượng:** ${SIZE_MB} MB"
+            echo "- **Kiến trúc:** Universal (thuần Kotlin/Android SDK, không mã native)"
+            echo "- **Yêu cầu:** Android 7.0 (API 24) trở lên"
+            echo "- **SHA-256:** \`${SHA256}\`"
+          } > "${NOTES_FILE}"
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} đã tồn tại -> cập nhật lại file đính kèm."
+            gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+          else
+            gh release create "${RELEASE_TAG}" release-assets/* \
+              --target "${GITHUB_SHA}" \
+              --title "ipCam ${RELEASE_TAG}" \
+              --notes-file "${NOTES_FILE}"
+          fi

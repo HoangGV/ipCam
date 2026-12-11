@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cardPreview"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/bg_card"
+    android:orientation="vertical"
+    android:padding="1dp">
+
+    <FrameLayout
+        android:id="@+id/previewBox"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:background="@color/black"
+        android:clipChildren="true"
+        android:clipToPadding="true">
+
+        <TextureView
+            android:id="@+id/texturePreview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <View
+            android:id="@+id/focusRing"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:background="@drawable/bg_focus_ring"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvPreviewMsg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="18dp"
+            android:text="@string/preview_off_msg"
+            android:textColor="@color/mut"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnTogglePreview"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_chip"
+            android:minWidth="48dp"
+            android:minHeight="40dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/preview_hide"
+            android:textAllCaps="false"
+            android:textColor="@color/txt"
+            android:textSize="12sp" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0B0E13</color>
+    <color name="card">#FF141922</color>
+    <color name="line">#FF232B38</color>
+    <color name="txt">#FFE8EDF4</color>
+    <color name="mut">#FF8794A8</color>
+    <color name="pri">#FF4C8DFF</color>
+    <color name="pri_dark">#FF3B73DB</color>
+    <color name="red">#FFFF3B30</color>
+    <color name="red_soft">#FFFFD9D6</color>
+    <color name="btn">#FF1D2430</color>
+    <color name="btn_pressed">#FF283244</color>
+    <color name="btn_off">#FF3B1F22</color>
+    <color name="btn_off_line">#FF6B2F33</color>
+    <color name="link">#FF9CC2FF</color>
+    <color name="dot_off">#FF556070</color>
+    <color name="focus_yellow">#FFFFD60A</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

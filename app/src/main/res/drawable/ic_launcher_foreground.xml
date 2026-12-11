@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Thân camera -->
+    <path
+        android:fillColor="#FF4C8DFF"
+        android:pathData="M30,39 C30,35.7 32.7,33 36,33 L62,33 C65.3,33 68,35.7 68,39 L68,69 C68,72.3 65.3,75 62,75 L36,75 C32.7,75 30,72.3 30,69 Z" />
+    <!-- Loa ống kính bên phải -->
+    <path
+        android:fillColor="#FF4C8DFF"
+        android:pathData="M69,48 L79,40 C80.3,39 82,39.9 82,41.5 L82,66.5 C82,68.1 80.3,69 79,68 L69,60 Z" />
+    <!-- Ống kính trung tâm -->
+    <path
+        android:fillColor="#FF0B0E13"
+        android:pathData="M49,43 A11,11 0 1,1 48.99,43 Z" />
+    <path
+        android:fillColor="#FFE8EDF4"
+        android:pathData="M49,48 A6,6 0 1,1 48.99,48 Z" />
+    <!-- Đèn chấm đỏ phát trực tiếp -->
+    <path
+        android:fillColor="#FFFF3B30"
+        android:pathData="M37,40 A3.5,3.5 0 1,1 36.99,40 Z" />
+</vector>

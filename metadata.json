@@ -1,0 +1,6 @@
+{
+  "name": "ipCam",
+  "description": "Ứng dụng camera IP Android siêu nhẹ: Camera2, H.264/AAC phần cứng, phát fMP4 độ trễ thấp qua HTTP/WebSocket nội bộ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
